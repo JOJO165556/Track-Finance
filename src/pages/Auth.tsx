@@ -8,6 +8,7 @@ export function Auth({ mode }: { mode: 'login' | 'signup' }) {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
   const [name, setName] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
@@ -37,7 +38,16 @@ export function Auth({ mode }: { mode: 'login' | 'signup' }) {
       navigate('/')
     } catch (err) {
       const msg = err instanceof Error ? err.message : ''
-      setError(msg.includes('credentials') || msg.includes('Invalid') ? 'Email ou mot de passe incorrect.' : 'Une erreur est survenue. Réessaie.')
+      const lower = msg.toLowerCase()
+      if (lower.includes('origin')) {
+        setError(`Origine non autorisée par Neon Auth (${window.location.origin}).`)
+      } else if (lower.includes('already') || lower.includes('exists')) {
+        setError('Un compte existe déjà avec cet email.')
+      } else if (lower.includes('invalid email or password') || lower.includes('invalid credentials')) {
+        setError('Email ou mot de passe incorrect.')
+      } else {
+        setError(msg || 'Une erreur est survenue. Réessaie.')
+      }
     } finally {
       setBusy(false)
     }
@@ -71,7 +81,26 @@ export function Auth({ mode }: { mode: 'login' | 'signup' }) {
             <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
           </Field>
           <Field label="Mot de passe">
-            <Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required minLength={8} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+            <div className="relative">
+              <Input
+                type={showPassword ? 'text' : 'password'}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                minLength={8}
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                className="pr-11"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+                aria-pressed={showPassword}
+                className="pressable absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-[6px] flex items-center justify-center text-ink-soft hover:text-ink hover:bg-paper"
+              >
+                <Icon icon={showPassword ? 'lucide:eye-off' : 'lucide:eye'} width={17} height={17} aria-hidden="true" />
+              </button>
+            </div>
           </Field>
           {error && <p role="alert" className="text-[13px] text-clay">{error}</p>}
           <Button type="submit" className="w-full" disabled={busy}>

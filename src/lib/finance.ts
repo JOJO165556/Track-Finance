@@ -274,8 +274,9 @@ export function savingsSeries(data: FinanceData, weeks = 8) {
   for (let i = weeks - 1; i >= 0; i--) {
     const d = new Date(today)
     d.setDate(d.getDate() - i * 7)
-    const { start } = weekBounds(d)
-    pts.push({ label: start.slice(5).split('-').reverse().join('/'), epargne: savingsBalanceAt(data, start) })
+    const { start, end } = weekBounds(d)
+    const asOf = i === 0 ? todayISO() : end
+    pts.push({ label: start.slice(5).split('-').reverse().join('/'), epargne: savingsBalanceAt(data, asOf) })
   }
   return pts
 }
