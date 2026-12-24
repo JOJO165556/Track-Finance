@@ -10,8 +10,7 @@ import { Accueil } from './pages/Accueil'
 import { NotFound } from './pages/NotFound'
 import { Setup } from './pages/Setup'
 
-const Operations = lazy(() => import('./pages/Operations').then((m) => ({ default: m.Operations })))
-const Budget = lazy(() => import('./pages/Budget').then((m) => ({ default: m.Budget })))
+const MonArgent = lazy(() => import('./pages/MonArgent').then((m) => ({ default: m.MonArgent })))
 const Epargne = lazy(() => import('./pages/Epargne').then((m) => ({ default: m.Epargne })))
 const Projets = lazy(() => import('./pages/Projets').then((m) => ({ default: m.Projets })))
 const Rapports = lazy(() => import('./pages/Rapports').then((m) => ({ default: m.Rapports })))
@@ -54,8 +53,9 @@ function AuthedApp() {
       {session ? (
         <Route element={<Layout />}>
           <Route path="/" element={<Accueil />} />
-          <Route path="/operations" element={<Suspense fallback={<LoadingScreen />}><Operations /></Suspense>} />
-          <Route path="/budget" element={<Suspense fallback={<LoadingScreen />}><Budget /></Suspense>} />
+          <Route path="/gestion" element={<Suspense fallback={<LoadingScreen />}><MonArgent /></Suspense>} />
+          <Route path="/operations" element={<Navigate to="/gestion?onglet=historique" replace />} />
+          <Route path="/budget" element={<Navigate to="/gestion?onglet=enveloppes" replace />} />
           <Route path="/epargne" element={<Suspense fallback={<LoadingScreen />}><Epargne /></Suspense>} />
           <Route path="/projets" element={<Suspense fallback={<LoadingScreen />}><Projets /></Suspense>} />
           <Route path="/rapports" element={<Suspense fallback={<LoadingScreen />}><Rapports /></Suspense>} />

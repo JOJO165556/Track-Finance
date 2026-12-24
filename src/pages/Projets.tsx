@@ -3,9 +3,9 @@ import { Icon } from '@iconify/react'
 import { toast } from 'sonner'
 import { useUserId, useFinanceData } from '../hooks/useFinance'
 import { addContribution, addProject, deleteContribution, deleteProject, updateProject } from '../lib/repository'
-import { projectProgress } from '../lib/finance'
+import { computeBalancesAllTime, projectProgress, totalUnallocated } from '../lib/finance'
 import { formatFCFA, formatDate, parseAmountFCFA, todayISO } from '../lib/format'
-import { Button, Card, ConfirmDialog, EmptyState, Field, Input, Modal, ProgressBar } from '../components/ui'
+import { Button, Card, ConfirmDialog, EmptyState, Field, Input, Modal, ProgressBar, Select } from '../components/ui'
 import type { Project } from '../lib/types'
 
 const PROJECT_COLORS = ['#6B4FA0', '#2545D4', '#1E6B4F', '#B07A1E', '#C2492B', '#0E7490']
@@ -23,11 +23,19 @@ export function Projets() {
   const [icon, setIcon] = useState(PROJECT_ICONS[0])
   const [color, setColor] = useState(PROJECT_COLORS[0])
   const [amount, setAmount] = useState('')
+  const [fromEnv, setFromEnv] = useState('')
   const [feedDate, setFeedDate] = useState(todayISO())
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const [confirmProject, setConfirmProject] = useState<Project | null>(null)
+
+  const unallocated = useMemo(() => totalUnallocated(data), [data])
+  const balancesAll = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const b of computeBalancesAllTime(data)) m.set(b.envelope.id, b.balance)
+    return m
+  }, [data])
 
   const totals = useMemo(() => {
     let target = 0, saved = 0
@@ -82,13 +90,28 @@ export function Projets() {
     if (!feedOpen) return
     const value = parseAmountFCFA(amount)
     if (!value) { setErr('Entre un montant entier positif (ex. 5 000).'); return }
+    const avail = fromEnv ? (balancesAll.get(fromEnv) ?? 0) : unallocated
+    if (value > avail) {
+      const label = fromEnv ? (data.envelopes.find((e) => e.id === fromEnv)?.name ?? 'cette enveloppe') : 'Non réparti'
+      setErr(`Pas assez d’argent dans « ${label} » : ${formatFCFA(Math.max(0, avail))} disponible.`)
+      return
+    }
     setBusy(true); setErr('')
     try {
-      await addContribution({ project_id: feedOpen, amount: value, date: feedDate, note })
-      setAmount(''); setNote(''); setFeedDate(todayISO()); setFeedOpen(null)
+      await addContribution({
+        project_id: feedOpen,
+        from_envelope_id: fromEnv || null,
+        amount: value,
+        date: feedDate,
+        note: note.trim(),
+      })
+      setAmount(''); setNote(''); setFromEnv(''); setFeedDate(todayISO()); setFeedOpen(null)
       toast.success('Contribution ajoutée')
       refresh()
-    } catch { setErr('Impossible d’ajouter la contribution.'); toast.error('Ajout impossible') } finally { setBusy(false) }
+    } catch (err) {
+      setErr(err instanceof Error && err.message ? err.message : 'Impossible d’ajouter la contribution.')
+      toast.error('Ajout impossible')
+    } finally { setBusy(false) }
   }
 
   const removeProject = async () => {
@@ -222,13 +245,23 @@ export function Projets() {
       {/* Alimentation */}
       <Modal open={feedOpen !== null} onClose={() => setFeedOpen(null)} title="Alimenter le projet">
         <div className="space-y-4">
+          <Field label="Depuis">
+            <Select value={fromEnv} onChange={(e) => setFromEnv(e.target.value)}>
+              <option value="">Non réparti ({formatFCFA(Math.max(0, unallocated))} dispo)</option>
+              {data.envelopes.map((env) => (
+                <option key={env.id} value={env.id}>
+                  {env.name} ({formatFCFA(Math.max(0, balancesAll.get(env.id) ?? 0))} dispo)
+                </option>
+              ))}
+            </Select>
+          </Field>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Field label="Montant"><Input inputMode="numeric" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0" autoFocus /></Field>
             <Field label="Date"><Input type="date" value={feedDate} onChange={(e) => setFeedDate(e.target.value)} /></Field>
           </div>
-          <Field label="Note"><Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ex. Cette semaine" /></Field>
+          <Field label="Note (optionnel)"><Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="ex. Cette semaine" /></Field>
           {err && <p role="alert" className="text-[13px] text-clay">{err}</p>}
-          <Button className="w-full" onClick={feed} disabled={busy}>Ajouter</Button>
+          <Button className="w-full" onClick={feed} disabled={busy}>Transférer vers le projet</Button>
         </div>
       </Modal>
 

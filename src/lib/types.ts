@@ -16,6 +16,7 @@ export interface Income {
   id: string;
   user_id: string;
   date: string; // YYYY-MM-DD
+  due_date?: string | null; // date d'échéance optionnelle
   amount: number;
   source: IncomeSource | string;
   description: string;
@@ -69,6 +70,7 @@ export interface ProjectContribution {
   id: string;
   user_id: string;
   project_id: string;
+  from_envelope_id?: string | null;
   amount: number;
   date: string;
   note: string;

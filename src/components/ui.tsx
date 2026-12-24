@@ -11,8 +11,8 @@ export function Card({ children, className = '' }: { children: ReactNode; classN
 
 export function CardTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex items-center justify-between mb-4">
-      <h3 className="font-display text-[17px] font-semibold tracking-tight">{children}</h3>
+    <div className="flex items-center justify-between gap-3 mb-4">
+      <h3 className="font-display text-[19px] font-semibold tracking-tight">{children}</h3>
       {action}
     </div>
   )
@@ -32,10 +32,10 @@ const btnStyles: Record<BtnVariant, string> = {
 export function Button({ variant = 'primary', icon, className = '', children, ...rest }: BtnProps) {
   return (
     <button
-      className={`pressable inline-flex items-center justify-center gap-2 rounded-[8px] px-4 py-2.5 text-[14px] font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none ${btnStyles[variant]} ${className}`}
+      className={`pressable inline-flex items-center justify-center gap-2 rounded-[10px] px-4 py-3 text-[15px] font-semibold transition-colors disabled:opacity-50 disabled:pointer-events-none ${btnStyles[variant]} ${className}`}
       {...rest}
     >
-      {icon && <Icon icon={icon} width={17} height={17} />}
+      {icon && <Icon icon={icon} width={18} height={18} aria-hidden="true" />}
       {children}
     </button>
   )
@@ -44,16 +44,16 @@ export function Button({ variant = 'primary', icon, className = '', children, ..
 export function Field({ label, hint, error, children }: { label: string; hint?: string; error?: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="block text-[13px] font-medium text-ink-soft mb-1.5">{label}</span>
+      <span className="block text-[14.5px] font-medium text-ink-soft mb-1.5">{label}</span>
       {children}
-      {hint && !error && <span className="block text-[12px] text-ink-faint mt-1">{hint}</span>}
-      {error && <span className="block text-[12px] text-clay mt-1">{error}</span>}
+      {hint && !error && <span className="block text-[13px] text-ink-faint mt-1">{hint}</span>}
+      {error && <span className="block text-[13px] text-clay mt-1">{error}</span>}
     </label>
   )
 }
 
 const inputCls =
-  'w-full rounded-[8px] border border-border bg-surface px-3.5 py-2.5 text-[16px] sm:text-[15px] text-ink placeholder:text-ink-faint focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/15 transition-shadow'
+  'w-full rounded-[10px] border border-border bg-surface px-4 py-3 text-[16px] text-ink placeholder:text-ink-faint focus:outline-none focus:border-cobalt focus:ring-2 focus:ring-cobalt/15 transition-shadow'
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`${inputCls} ${props.className ?? ''}`} />
@@ -80,7 +80,7 @@ export function ProgressBar({ value, max, color, label }: { value: number; max: 
   const pct = max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0
   return (
     <div
-      className="h-1.5 w-full rounded-full bg-line overflow-hidden"
+      className="h-2 w-full rounded-full bg-line overflow-hidden"
       role="progressbar"
       aria-label={label}
       aria-valuenow={Math.round(pct)}
@@ -98,9 +98,9 @@ export function EmptyState({ icon, title, hint, action }: { icon: string; title:
       <div className="w-12 h-12 rounded-full bg-paper border border-border flex items-center justify-center mb-4">
         <Icon icon={icon} width={22} height={22} className="text-ink-faint" />
       </div>
-      <p className="font-display text-[16px] font-semibold">{title}</p>
-      {hint && <p className="text-[13px] text-ink-soft mt-1 max-w-[280px]">{hint}</p>}
-      {action && <div className="mt-4">{action}</div>}
+      <p className="font-display text-[18px] font-semibold">{title}</p>
+      {hint && <p className="text-[14.5px] text-ink-soft mt-1.5 max-w-[320px]">{hint}</p>}
+      {action && <div className="mt-5">{action}</div>}
     </div>
   )
 }
@@ -109,9 +109,9 @@ export function Stat({ label, value, sub, tone }: { label: string; value: string
   const toneCls = tone === 'income' ? 'text-income' : tone === 'expense' ? 'text-expense' : tone === 'accent' ? 'text-accent' : ''
   return (
     <div className="min-w-0">
-      <p className="text-[12px] sm:text-[12.5px] text-ink-soft leading-snug">{label}</p>
-      <p className={`font-display text-[17px] sm:text-[22px] lg:text-[24px] font-semibold leading-tight tracking-tight tnum mt-1 break-words ${toneCls}`}>{value}</p>
-      {sub && <p className="text-[11.5px] sm:text-[12px] text-ink-faint mt-1">{sub}</p>}
+      <p className="text-[13.5px] sm:text-[14px] text-ink-soft leading-snug">{label}</p>
+      <p className={`font-display text-[20px] sm:text-[26px] lg:text-[28px] font-semibold leading-tight tracking-tight tnum mt-1 break-words ${toneCls}`}>{value}</p>
+      {sub && <p className="text-[12.5px] sm:text-[13px] text-ink-faint mt-1">{sub}</p>}
     </div>
   )
 }
@@ -167,9 +167,9 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
       <div className="absolute inset-0 bg-ink/40 backdrop-blur-[2px]" onClick={onClose} />
       <div className={`relative w-full ${wide ? 'sm:max-w-2xl' : 'sm:max-w-md'} bg-surface border border-border rounded-t-[16px] sm:rounded-[14px] max-h-[92vh] overflow-y-auto`}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-border sticky top-0 bg-surface z-10">
-          <h2 id={titleId} className="font-display text-[18px] font-semibold">{title}</h2>
-          <button onClick={onClose} aria-label="Fermer" className="pressable w-9 h-9 rounded-full flex items-center justify-center text-ink-soft hover:bg-paper hover:text-ink">
-            <Icon icon="lucide:x" width={18} height={18} />
+          <h2 id={titleId} className="font-display text-[20px] font-semibold">{title}</h2>
+          <button onClick={onClose} aria-label="Fermer" className="pressable w-10 h-10 rounded-full flex items-center justify-center text-ink-soft hover:bg-paper hover:text-ink">
+            <Icon icon="lucide:x" width={20} height={20} />
           </button>
         </div>
         <div className="p-5">{children}</div>

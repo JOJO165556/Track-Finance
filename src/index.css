@@ -40,6 +40,8 @@
 
 html {
   font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.45;
   background: var(--color-bg);
   color: var(--color-fg);
   -webkit-font-smoothing: antialiased;
@@ -74,6 +76,25 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .pressable { transition: none; }
   .pressable:active { transform: none; }
+}
+
+@media print {
+  @page { size: A4 portrait; margin: 0; }
+  html, body {
+    background: #ffffff !important;
+    color: #191D1A !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+  body { overflow: visible !important; }
+  .print-sheet {
+    padding: 14mm 15mm !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+  }
+  .print-avoid-break { break-inside: avoid; page-break-inside: avoid; }
 }
 
 /* Scrollbar discrète */

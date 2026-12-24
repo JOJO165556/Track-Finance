@@ -9,14 +9,26 @@ export function formatFCFA(amount: number): string {
 }
 
 export function formatDate(iso: string): string {
-  // iso = YYYY-MM-DD ou datetime ISO
-  const d = iso.length === 10 ? new Date(iso + 'T12:00:00') : new Date(iso)
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })
+  // iso = YYYY-MM-DD ou datetime ISO -> DD-MM-YYYY
+  if (/^\d{4}-\d{2}-\d{2}/.test(iso)) {
+    const [y, m, d] = iso.slice(0, 10).split('-')
+    return `${d}-${m}-${y}`
+  }
+  const dt = new Date(iso)
+  const d = String(dt.getDate()).padStart(2, '0')
+  const m = String(dt.getMonth() + 1).padStart(2, '0')
+  return `${d}-${m}-${dt.getFullYear()}`
 }
 
 export function formatDateShort(iso: string): string {
-  const d = iso.length === 10 ? new Date(iso + 'T12:00:00') : new Date(iso)
-  return d.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+  if (/^\d{4}-\d{2}-\d{2}/.test(iso)) {
+    const [, m, d] = iso.slice(0, 10).split('-')
+    return `${d}-${m}`
+  }
+  const dt = new Date(iso)
+  const d = String(dt.getDate()).padStart(2, '0')
+  const m = String(dt.getMonth() + 1).padStart(2, '0')
+  return `${d}-${m}`
 }
 
 export function localISODate(date: Date = new Date()): string {
@@ -32,10 +44,10 @@ export function todayISO(): string {
 
 export function dayHeading(iso: string): string {
   const today = todayISO()
-  if (iso === today) return `Aujourd’hui · ${formatDateShort(iso)}`
+  if (iso === today) return `Aujourd’hui · ${formatDate(iso)}`
   const y = new Date()
   y.setDate(y.getDate() - 1)
-  if (iso === localISODate(y)) return `Hier · ${formatDateShort(iso)}`
+  if (iso === localISODate(y)) return `Hier · ${formatDate(iso)}`
   return formatDate(iso)
 }
 

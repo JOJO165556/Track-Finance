@@ -60,9 +60,13 @@ export function computeBalances(data: FinanceData, weekStart?: string): Envelope
     const transferredIn = data.transfers
       .filter((t) => t.to_envelope_id === envelope.id && inWeek(t.date))
       .reduce((s, t) => s + Number(t.amount), 0)
-    const transferredOut = data.transfers
-      .filter((t) => t.from_envelope_id === envelope.id && inWeek(t.date))
-      .reduce((s, t) => s + Number(t.amount), 0)
+    const transferredOut =
+      data.transfers
+        .filter((t) => t.from_envelope_id === envelope.id && inWeek(t.date))
+        .reduce((s, t) => s + Number(t.amount), 0) +
+      data.projectContributions
+        .filter((c) => c.from_envelope_id === envelope.id && inWeek(c.date))
+        .reduce((s, c) => s + Number(c.amount), 0)
     const spent = data.expenses
       .filter((e) => e.envelope_id === envelope.id && e.status === 'realisee' && inWeek(e.date))
       .reduce((s, e) => s + Number(e.amount), 0)
@@ -123,6 +127,29 @@ export function incomeUnallocated(data: FinanceData, incomeId: string, excludeAl
     .filter((a) => a.income_id === incomeId && a.id !== excludeAllocationId)
     .reduce((s, a) => s + Number(a.amount), 0)
   return Number(inc.amount) - used
+}
+
+/**
+ * Solde total du compte "Non réparti" (toutes périodes) :
+ * + revenus totaux
+ * - allocations vers les enveloppes
+ * - transferts sortants depuis "Non réparti" (from_envelope_id === null)
+ * - dépenses réelles payées depuis "Non réparti" (envelope_id === null)
+ * L'argent quitte toujours un point précis pour un autre.
+ */
+export function totalUnallocated(data: FinanceData): number {
+  const totalIncomes = data.incomes.reduce((s, i) => s + Number(i.amount), 0)
+  const totalAllocated = data.allocations.reduce((s, a) => s + Number(a.amount), 0)
+  const transfersFromUnallocated = data.transfers
+    .filter((t) => t.from_envelope_id === null)
+    .reduce((s, t) => s + Number(t.amount), 0)
+  const expensesFromUnallocated = data.expenses
+    .filter((e) => e.status === 'realisee' && e.envelope_id === null)
+    .reduce((s, e) => s + Number(e.amount), 0)
+  const projectContribsFromUnallocated = data.projectContributions
+    .filter((c) => !c.from_envelope_id)
+    .reduce((s, c) => s + Number(c.amount), 0)
+  return totalIncomes - totalAllocated - transfersFromUnallocated - expensesFromUnallocated - projectContribsFromUnallocated
 }
 
 export interface DaySummary {
@@ -201,9 +228,13 @@ export function computeBalancesAllTime(data: FinanceData): EnvelopeBalance[] {
     const transferredIn = data.transfers
       .filter((t) => t.to_envelope_id === envelope.id)
       .reduce((s, t) => s + Number(t.amount), 0)
-    const transferredOut = data.transfers
-      .filter((t) => t.from_envelope_id === envelope.id)
-      .reduce((s, t) => s + Number(t.amount), 0)
+    const transferredOut =
+      data.transfers
+        .filter((t) => t.from_envelope_id === envelope.id)
+        .reduce((s, t) => s + Number(t.amount), 0) +
+      data.projectContributions
+        .filter((c) => c.from_envelope_id === envelope.id)
+        .reduce((s, c) => s + Number(c.amount), 0)
     const spent = data.expenses
       .filter((e) => e.envelope_id === envelope.id && e.status === 'realisee')
       .reduce((s, e) => s + Number(e.amount), 0)
@@ -261,7 +292,9 @@ export function savingsBalanceAt(data: FinanceData, endISO: string): number {
         .filter((a) => (data.incomes.find((inc) => inc.id === a.income_id)?.date ?? '') <= endISO)
         .reduce((x, a) => x + Number(a.amount), 0)
       const tin = data.transfers.filter((t) => t.to_envelope_id === env.id && t.date <= endISO).reduce((x, t) => x + Number(t.amount), 0)
-      const tout = data.transfers.filter((t) => t.from_envelope_id === env.id && t.date <= endISO).reduce((x, t) => x + Number(t.amount), 0)
+      const tout =
+        data.transfers.filter((t) => t.from_envelope_id === env.id && t.date <= endISO).reduce((x, t) => x + Number(t.amount), 0) +
+        data.projectContributions.filter((c) => c.from_envelope_id === env.id && c.date <= endISO).reduce((x, c) => x + Number(c.amount), 0)
       const spent = data.expenses.filter((e2) => e2.envelope_id === env.id && e2.status === 'realisee' && e2.date <= endISO).reduce((x, e2) => x + Number(e2.amount), 0)
       return s + alloc + tin - tout - spent
     }, 0)

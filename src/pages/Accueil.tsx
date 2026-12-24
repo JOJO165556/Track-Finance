@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '@iconify/react'
 import { useUserId, useUserFirstName, useFinanceData } from '../hooks/useFinance'
-import { computeBalancesAllTime, computeDaySummary, computeWeekBudget, dailySeries, totalSavings, weeklySeries, savingsSeries, projectProgress } from '../lib/finance'
+import {
+  computeDaySummary, computeWeekBudget, dailySeries, projectProgress,
+  savingsSeries, totalSavings, totalUnallocated, weeklySeries,
+} from '../lib/finance'
 import { formatFCFA, weekBounds, formatDate, todayISO } from '../lib/format'
 import { Card, CardTitle, EmptyState, ProgressBar, Stat } from '../components/ui'
-import { TransactionForm } from '../components/TransactionForm'
 import {
   Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
@@ -13,13 +15,13 @@ import {
 export function Accueil() {
   const userId = useUserId()
   const firstName = useUserFirstName()
-  const { data, isLoading, error, refresh } = useFinanceData(userId)
-  const [showForm, setShowForm] = useState<'income' | 'expense' | null>(null)
+  const { data, isLoading, error } = useFinanceData(userId)
   const [chartMode, setChartMode] = useState<'days' | 'weeks'>('days')
   const today = todayISO()
   const daySummary = useMemo(() => computeDaySummary(data, today), [data, today])
   const budget = useMemo(() => computeWeekBudget(data), [data])
   const savings = useMemo(() => totalSavings(data), [data])
+  const unallocated = useMemo(() => totalUnallocated(data), [data])
   const daily = useMemo(() => dailySeries(data, 14), [data])
   const weekly = useMemo(() => weeklySeries(data, 6), [data])
   const savingsLine = useMemo(() => savingsSeries(data, 6), [data])
@@ -27,11 +29,6 @@ export function Accueil() {
     () => data.projects.reduce((s, p) => { const g = projectProgress(data, p.id); return s + Math.max(0, g.target - g.saved) }, 0),
     [data],
   )
-  const balancesAll = useMemo(() => {
-    const m = new Map<string, number>()
-    for (const b of computeBalancesAllTime(data)) m.set(b.envelope.id, b.balance)
-    return m
-  }, [data])
   const { start: ws, end: we } = weekBounds()
 
   if (error) {
@@ -39,15 +36,15 @@ export function Accueil() {
   }
 
   const hasData = data.incomes.length + data.expenses.length > 0
+  const envAvailable = budget.envelopes.reduce((s, e) => s + e.balance, 0)
 
-  // Checklist de démarrage : disparaît quand tout est fait
   const savingsEnvIds = new Set(data.envelopes.filter((e) => e.type === 'epargne').map((e) => e.id))
-  const steps: { label: string; done: boolean; to?: string; onClick?: () => void }[] = [
-    { label: 'Ajouter ton premier revenu', done: data.incomes.length > 0, onClick: () => setShowForm('income') },
-    { label: 'Répartir ce revenu dans les enveloppes', done: data.allocations.length > 0, to: '/budget' },
-    { label: 'Enregistrer une dépense', done: data.expenses.length > 0, onClick: () => setShowForm('expense') },
-    { label: 'Créer un projet ou une enveloppe épargne', done: data.projects.length > 0 || data.envelopes.some((e) => e.type === 'epargne'), to: data.projects.length > 0 ? '/budget' : '/projets' },
-    { label: 'Alimenter ton épargne', done: data.transfers.some((t) => t.to_envelope_id && savingsEnvIds.has(t.to_envelope_id)), to: '/epargne' },
+  const steps: { label: string; done: boolean; to: string }[] = [
+    { label: 'Ajouter ton premier revenu', done: data.incomes.length > 0, to: '/gestion' },
+    { label: 'Répartir ce revenu dans tes enveloppes', done: data.allocations.length > 0, to: '/gestion?onglet=enveloppes' },
+    { label: 'Noter une dépense', done: data.expenses.length > 0, to: '/gestion?onglet=historique' },
+    { label: 'Mettre de côté dans l’enveloppe Épargne', done: data.allocations.some((a) => savingsEnvIds.has(a.envelope_id)) || data.transfers.some((t) => savingsEnvIds.has(t.to_envelope_id)), to: '/gestion?onglet=enveloppes' },
+    { label: 'Créer un projet d’achat', done: data.projects.length > 0, to: '/projets' },
   ]
   const doneCount = steps.filter((s) => s.done).length
 
@@ -60,57 +57,27 @@ export function Accueil() {
             Bonjour{firstName ? ` ${firstName}` : ''}
           </h1>
         </div>
-        <div className="flex gap-2 w-full sm:w-auto">
-          <button onClick={() => setShowForm('income')} className="pressable flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-[8px] bg-surface border border-border px-3.5 py-2.5 sm:py-2 text-[13.5px] font-medium hover:border-ink-soft">
-            <Icon icon="lucide:plus" width={16} height={16} aria-hidden="true" /> Revenu
-          </button>
-          <button onClick={() => setShowForm('expense')} className="pressable flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-[8px] bg-accent text-white px-3.5 py-2.5 sm:py-2 text-[13.5px] font-medium hover:bg-accent-deep">
-            <Icon icon="lucide:plus" width={16} height={16} aria-hidden="true" /> Dépense
-          </button>
-        </div>
+        <Link
+          to="/gestion"
+          className="pressable inline-flex items-center gap-1.5 rounded-[8px] bg-surface border border-border px-3.5 py-2 text-[13.5px] font-medium hover:border-ink-soft"
+        >
+          Gérer mon argent
+          <Icon icon="lucide:arrow-right" width={15} height={15} aria-hidden="true" />
+        </Link>
       </header>
 
       {!hasData && !isLoading && (
         <Card>
           <EmptyState
             icon="lucide:wallet"
-            title="Ajoute ton premier revenu"
-            hint="Reçois ton revenu de la semaine, puis répartis-le dans tes enveloppes."
+            title="Tout commence avec un revenu"
+            hint="Ajoute ton argent dans « Mon argent », puis répartis-le entre tes enveloppes."
             action={
-              <button onClick={() => setShowForm('income')} className="pressable rounded-[8px] bg-accent text-white px-4 py-2.5 text-[14px] font-medium">
-                Ajouter un revenu
-              </button>
+              <Link to="/gestion" className="pressable inline-flex items-center rounded-[8px] bg-accent text-white px-4 py-2.5 text-[14px] font-medium">
+                Aller dans Mon argent
+              </Link>
             }
           />
-        </Card>
-      )}
-
-      {doneCount < steps.length && !isLoading && (
-        <Card>
-          <CardTitle>Pour bien démarrer · {doneCount}/{steps.length}</CardTitle>
-          <ul className="space-y-1">
-            {steps.map((s) => (
-              <li key={s.label}>
-                {s.done ? (
-                  <span className="flex items-center gap-2.5 py-1.5 text-[13.5px] text-ink-faint">
-                    <Icon icon="lucide:check-circle-2" width={17} height={17} className="text-income shrink-0" />
-                    <span className="line-through">{s.label}</span>
-                  </span>
-                ) : s.to ? (
-                  <Link to={s.to} className="flex items-center gap-2.5 py-1.5 text-[13.5px] text-ink-soft hover:text-accent">
-                    <Icon icon="lucide:circle" width={17} height={17} className="text-ink-faint shrink-0" />
-                    {s.label}
-                    <Icon icon="lucide:chevron-right" width={14} height={14} className="ml-auto text-ink-faint" />
-                  </Link>
-                ) : (
-                  <button onClick={s.onClick} className="pressable flex w-full items-center gap-2.5 py-1.5 text-left text-[13.5px] text-ink-soft hover:text-accent">
-                    <Icon icon="lucide:circle" width={17} height={17} className="text-ink-faint shrink-0" />
-                    {s.label}
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
         </Card>
       )}
 
@@ -118,8 +85,8 @@ export function Accueil() {
       <Card>
         <CardTitle
           action={
-            <Link to="/operations" className="text-[13px] text-accent font-medium hover:underline">
-              Voir la journée
+            <Link to="/gestion?onglet=historique" className="text-[13px] text-accent font-medium hover:underline">
+              Voir le détail
             </Link>
           }
         >
@@ -127,7 +94,7 @@ export function Accueil() {
         </CardTitle>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
           <Stat label="Dépensé aujourd’hui" value={formatFCFA(daySummary.spentTotal)} tone="expense" sub={`${daySummary.count} opération${daySummary.count > 1 ? 's' : ''}`} />
-          <Stat label="Reçu aujourd’hui" value={formatFCFA(daySummary.incomeTotal)} tone="income" sub={daySummary.plannedTotal > 0 ? `${formatFCFA(daySummary.plannedTotal)} prévu` : 'aucune prévue'} />
+          <Stat label="Reçu aujourd’hui" value={formatFCFA(daySummary.incomeTotal)} tone="income" />
           <div className="col-span-2 sm:col-span-1 pt-3 sm:pt-0 border-t sm:border-t-0 border-border">
             <Stat
               label="Conseillé / jour"
@@ -139,13 +106,40 @@ export function Accueil() {
         </div>
       </Card>
 
+      {/* Résumé de la semaine */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         <Card><Stat label="Revenus de la semaine" value={formatFCFA(budget.incomeTotal)} tone="income" /></Card>
-        <Card><Stat label="Dépensé" value={formatFCFA(budget.spentTotal)} tone="expense" sub="cette semaine" /></Card>
-        <Card><Stat label="Disponible dans les enveloppes" value={formatFCFA(budget.envelopes.reduce((s, e) => s + e.balance, 0))} tone="accent" /></Card>
-        <Card><Stat label="Épargne cumulée" value={formatFCFA(savings)} sub="toutes périodes" /></Card>
+        <Card><Stat label="Dépensé cette semaine" value={formatFCFA(budget.spentTotal)} tone="expense" /></Card>
+        <Card><Stat label="Dans mes enveloppes" value={formatFCFA(envAvailable)} tone="accent" sub={unallocated > 0 ? `${formatFCFA(unallocated)} non réparti` : undefined} /></Card>
+        <Card><Stat label="Épargne totale" value={formatFCFA(savings)} /></Card>
       </div>
 
+      {/* Checklist simple */}
+      {doneCount < steps.length && !isLoading && (
+        <Card>
+          <CardTitle>Premiers pas · {doneCount}/{steps.length}</CardTitle>
+          <ul className="space-y-1">
+            {steps.map((s) => (
+              <li key={s.label}>
+                {s.done ? (
+                  <span className="flex items-center gap-2.5 py-1.5 text-[13.5px] text-ink-faint">
+                    <Icon icon="lucide:check-circle-2" width={17} height={17} className="text-income shrink-0" aria-hidden="true" />
+                    <span className="line-through">{s.label}</span>
+                  </span>
+                ) : (
+                  <Link to={s.to} className="flex items-center gap-2.5 py-1.5 text-[13.5px] text-ink-soft hover:text-accent">
+                    <Icon icon="lucide:circle" width={17} height={17} className="text-ink-faint shrink-0" aria-hidden="true" />
+                    {s.label}
+                    <Icon icon="lucide:chevron-right" width={14} height={14} className="ml-auto text-ink-faint" aria-hidden="true" />
+                  </Link>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+
+      {/* Graphique + enveloppes */}
       <div className="grid lg:grid-cols-5 gap-4">
         <Card className="lg:col-span-3">
           <CardTitle
@@ -200,7 +194,9 @@ export function Accueil() {
         </Card>
 
         <Card className="lg:col-span-2">
-          <CardTitle>Enveloppes de la semaine</CardTitle>
+          <CardTitle action={<Link to="/gestion?onglet=enveloppes" className="text-[12.5px] text-accent font-medium hover:underline">Voir</Link>}>
+            Mes enveloppes
+          </CardTitle>
           <div className="space-y-4">
             {budget.envelopes.length === 0 && <p className="text-[13px] text-ink-soft">Aucune enveloppe pour l’instant.</p>}
             {budget.envelopes.slice(0, 5).map((eb) => (
@@ -214,13 +210,13 @@ export function Accueil() {
                     {formatFCFA(eb.balance)} <span className="text-ink-faint">/ {formatFCFA(eb.allocated)}</span>
                   </span>
                 </div>
-                <ProgressBar value={eb.balance} max={eb.allocated || eb.spent} color={eb.envelope.color} label={`Progression ${eb.envelope.name}`} />
+                <ProgressBar value={eb.balance} max={eb.allocated || eb.spent} color={eb.envelope.color} label={`Solde ${eb.envelope.name}`} />
               </div>
             ))}
-            {budget.unallocated > 0 && (
+            {unallocated > 0 && (
               <p className="text-[12.5px] text-ochre pt-1">
-                {formatFCFA(budget.unallocated)} du revenu n’est pas encore réparti.{' '}
-                <Link to="/budget" className="text-accent font-medium">Répartir</Link>
+                {formatFCFA(unallocated)} n’est pas encore réparti.{' '}
+                <Link to="/gestion" className="text-accent font-medium hover:underline">Répartir</Link>
               </p>
             )}
           </div>
@@ -229,7 +225,9 @@ export function Accueil() {
 
       <div className="grid lg:grid-cols-2 gap-4">
         <Card>
-          <CardTitle>Épargne</CardTitle>
+          <CardTitle action={<Link to="/epargne" className="text-[13px] text-accent font-medium hover:underline">Détail</Link>}>
+            Épargne
+          </CardTitle>
           <div className="h-40">
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={savingsLine} margin={{ top: 4, right: 4, left: -18, bottom: 0 }}>
@@ -250,12 +248,12 @@ export function Accueil() {
         </Card>
 
         <Card>
-          <CardTitle action={<Link to="/projets" className="text-[13px] text-accent font-medium">Tous les projets</Link>}>
-            Prochains projets
+          <CardTitle action={<Link to="/projets" className="text-[13px] text-accent font-medium hover:underline">Tous les projets</Link>}>
+            Projets
           </CardTitle>
           <div className="space-y-4">
             {data.projects.length === 0 && (
-              <p className="text-[13px] text-ink-soft">Aucun projet pour l’instant. <Link to="/projets" className="text-accent">En créer un</Link></p>
+              <p className="text-[13px] text-ink-soft">Aucun projet pour l’instant. <Link to="/projets" className="text-accent hover:underline">En créer un</Link></p>
             )}
             {data.projects.slice(0, 3).map((p) => {
               const prog = projectProgress(data, p.id)
@@ -274,24 +272,12 @@ export function Accueil() {
             })}
             {data.projects.length > 0 && (
               <p className="text-[12.5px] text-ink-soft border-t border-border pt-3">
-                Reste <span className="font-display font-semibold tnum text-ochre">{formatFCFA(projectsRemaining)}</span> à réunir pour tous tes projets.
+                Reste <span className="font-display font-semibold tnum text-ochre">{formatFCFA(projectsRemaining)}</span> à réunir.
               </p>
             )}
           </div>
         </Card>
       </div>
-
-      {showForm && (
-        <TransactionForm
-          type={showForm}
-          envelopes={data.envelopes}
-          labels={data.labels}
-          open
-          onClose={() => setShowForm(null)}
-          onSaved={refresh}
-          balanceFor={(id) => balancesAll.get(id) ?? 0}
-        />
-      )}
     </div>
   )
 }

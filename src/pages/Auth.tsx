@@ -58,12 +58,9 @@ export function Auth({ mode }: { mode: 'login' | 'signup' }) {
       <Card className="w-full max-w-sm !p-8">
         <div className="flex items-center gap-2.5 mb-8">
           <div className="w-10 h-10 rounded-[10px] bg-ink flex items-center justify-center">
-            <Icon icon="lucide:chart-line" width={20} height={20} className="text-[#e8b44a]" />
+            <Icon icon="lucide:chart-line" width={20} height={20} className="text-[#e8b44a]" aria-hidden="true" />
           </div>
-          <div>
-            <p className="font-display font-semibold text-[18px] leading-none">Track Finance</p>
-            <p className="text-[12px] text-ink-faint mt-1">Tes finances, en clair</p>
-          </div>
+          <p className="font-display font-semibold text-[18px] leading-none">Track Finance</p>
         </div>
         <h1 className="font-display text-[24px] font-semibold mb-1">
           {mode === 'login' ? 'Bon retour' : 'Créer ton compte'}
