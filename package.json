@@ -12,6 +12,7 @@
     "@iconify/react": "^6.0.0",
     "@neondatabase/neon-js": "0.9.0-beta",
     "@tanstack/react-query": "^5.62.0",
+    "@vercel/analytics": "^2.0.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-router-dom": "^7.1.0",
